@@ -37,12 +37,16 @@
     // Sin medias de liga (datos de ejemplo) se usa la media simple de ambos valores.
     const avgKey = { goals_for: "goals", corners_for: "corners", cards: "cards", shots: "shots", shots_on: "shots_on", fouls: "fouls",
       corners_against: "corners", cards_against: "cards", shots_against: "shots", shots_on_against: "shots_on", fouls_against: "fouls", goals_against: "goals" };
-    const mixK = (kFor, x, y) => {
+    // Las medias de pocas jornadas se acercan a la media de la liga (regresión a la media, K partidos "virtuales")
+    const K = 8, nh = h.matches || 10, na = a.matches || 10;
+    const shrink = (x, n, base) => (x * n + base * K) / (n + K);
+    const mixK = (kFor, x, y, nx = nh, ny = na) => {
       const base = LA[avgKey[kFor]];
-      return base > 0 ? (x * y) / base : (x + y) / 2;
+      if (!(base > 0)) return (x + y) / 2;
+      return (shrink(x, nx, base) * shrink(y, ny, base)) / base;
     };
     const lh = mixK("goals_for", h.goals_for, a.goals_against);
-    const la = mixK("goals_for", a.goals_for, h.goals_against);
+    const la = mixK("goals_for", a.goals_for, h.goals_against, na, nh);
     let p1 = 0, px = 0, p2 = 0;
     const score = [];
     for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
@@ -55,11 +59,11 @@
 
     const lam = {
       goals: lh + la,
-      corners_h: mixK("corners_for", h.corners_for, a.corners_against), corners_a: mixK("corners_for", a.corners_for, h.corners_against),
-      cards_h: mixK("cards", h.cards, a.cards_against), cards_a: mixK("cards", a.cards, h.cards_against),
-      sot_h: mixK("shots_on", h.shots_on, a.shots_on_against), sot_a: mixK("shots_on", a.shots_on, h.shots_on_against),
-      shots_h: mixK("shots", h.shots, a.shots_against), shots_a: mixK("shots", a.shots, h.shots_against),
-      fouls_h: mixK("fouls", h.fouls, a.fouls_against), fouls_a: mixK("fouls", a.fouls, h.fouls_against),
+      corners_h: mixK("corners_for", h.corners_for, a.corners_against), corners_a: mixK("corners_for", a.corners_for, h.corners_against, na, nh),
+      cards_h: mixK("cards", h.cards, a.cards_against), cards_a: mixK("cards", a.cards, h.cards_against, na, nh),
+      sot_h: mixK("shots_on", h.shots_on, a.shots_on_against), sot_a: mixK("shots_on", a.shots_on, h.shots_on_against, na, nh),
+      shots_h: mixK("shots", h.shots, a.shots_against), shots_a: mixK("shots", a.shots, h.shots_against, na, nh),
+      fouls_h: mixK("fouls", h.fouls, a.fouls_against), fouls_a: mixK("fouls", a.fouls, h.fouls_against, na, nh),
     };
     lam.corners = lam.corners_h + lam.corners_a;
     lam.cards = lam.cards_h + lam.cards_a;
