@@ -37,6 +37,14 @@ LEAGUES = [  # id app, nombre, código ESPN, torneo OddsPapi
     ("bundesliga", "Bundesliga", "ger.1", 35),
     ("ligue1", "Ligue 1", "fra.1", 34),
 ]
+CUPS = [  # id app, nombre, código ESPN, nombre del torneo en OddsPapi
+    ("ucl", "Champions League", "uefa.champions", "UEFA Champions League"),
+    ("uel", "Europa League", "uefa.europa", "UEFA Europa League"),
+    ("uecl", "Conference League", "uefa.europa.conf", "UEFA Conference League"),
+    ("copa", "Copa del Rey", "esp.copa_del_rey", "Copa del Rey"),
+    ("facup", "FA Cup", "eng.fa", "FA Cup"),
+]
+CUP_MIN_MATCHES = 3  # en copas solo se muestran equipos con al menos 3 partidos analizados
 NBA_TOURNAMENT = 132
 FOOTBALL_DAYS_AHEAD = 7
 NBA_HOURS_AHEAD = 48
@@ -186,11 +194,12 @@ def football_sync():
     cur_end = (NOW.year, NOW.month)
     nxt = (NOW + timedelta(days=FOOTBALL_DAYS_AHEAD + 1))
     result = {}
-    for lid, lname, code, _ in LEAGUES:
+    comps = [(lid, name, code, False) for lid, name, code, _ in LEAGUES] + [(lid, name, code, True) for lid, name, code, _ in CUPS]
+    for lid, lname, code, is_cup in comps:
         base = STORE / "football" / code
-        # --- histórico de temporadas anteriores (solo resultados, una vez)
+        # --- histórico de temporadas anteriores (solo resultados, una vez; las copas no lo necesitan)
         hist_path = base / "history.json"
-        hist = read_json(hist_path, None)
+        hist = {} if is_cup else read_json(hist_path, None)
         if hist is None:
             hist = {}
             for y in range(sy - 3, sy):
@@ -203,9 +212,10 @@ def football_sync():
             write_json(hist_path, hist)
             log(f"[{lid}] histórico H2H: {len(hist)} partidos")
         # --- temporada actual
-        months = months_between((sy, 8), (nxt.year, nxt.month))
+        first = (sy, 7) if is_cup else (sy, 8)
+        months = months_between(first, (nxt.year, nxt.month))
         stored = {}
-        for mon in months_between((sy, 8), cur_end):
+        for mon in months_between(first, cur_end):
             stored.update(read_json(base / f"{mon}.json", {}))
         upcoming, new = [], 0
         fetch_months = months if not stored else [m for m in months if m >= f"{(NOW - timedelta(days=10)):%Y%m}"]
@@ -233,7 +243,7 @@ def football_sync():
             if changed:
                 write_json(base / f"{mon}.json", month_store)
         log(f"[{lid}] temporada: {len(stored)} partidos guardados (+{new} nuevos), {len(upcoming)} próximos")
-        result[lid] = {"name": lname, "code": code, "matches": stored, "history": hist, "upcoming": upcoming}
+        result[lid] = {"name": lname, "code": code, "matches": stored, "history": hist, "upcoming": upcoming, "cup": is_cup}
     return result
 
 
@@ -264,15 +274,18 @@ def team_profile(team_id, matches, venue):
     return out
 
 
-def team_form(team_id, matches, n=6):
+def team_form(team_id, matches, n=6, with_comp=False):
     games = sorted([m for m in matches.values() if team_id in (m["home"]["id"], m["away"]["id"])],
                    key=lambda m: m["date"], reverse=True)[:n]
     out = []
     for m in games:
         home = m["home"]["id"] == team_id
         gf, ga = (m["hs"], m["as"]) if home else (m["as"], m["hs"])
-        out.append({"date": m["date"][:10], "opp": (m["away"] if home else m["home"])["name"], "venue": "C" if home else "F",
-                    "gf": gf, "ga": ga, "res": "V" if gf > ga else ("E" if gf == ga else "D")})
+        row = {"date": m["date"][:10], "opp": (m["away"] if home else m["home"])["name"], "venue": "C" if home else "F",
+               "gf": gf, "ga": ga, "res": "V" if gf > ga else ("E" if gf == ga else "D")}
+        if with_comp and m.get("_comp"):
+            row["comp"] = m["_comp"]
+        out.append(row)
     return out
 
 
@@ -341,12 +354,25 @@ def league_averages(matches):
 
 def build_football(sync):
     matches_out = []
+    # Para las copas se usa todo lo jugado esta temporada (ligas + copas): los equipos vienen de ligas distintas
+    pool, histories = {}, {}
+    for d in sync.values():
+        for k, rec in d["matches"].items():
+            rec["_comp"] = d["name"]
+            pool[k] = rec
+        histories.update(d["history"])
+    league_pool = {k: v for d in sync.values() if not d["cup"] for k, v in d["matches"].items()}
+    pool_avg = league_averages(league_pool)
     for lid, d in sync.items():
-        lavg = league_averages(d["matches"])
+        cup = d["cup"]
+        base = pool if cup else d["matches"]
+        lavg = pool_avg if cup else league_averages(d["matches"])
         for ev in d["upcoming"]:
-            hp = team_profile(ev["home"]["id"], d["matches"], "home")
-            ap = team_profile(ev["away"]["id"], d["matches"], "away")
+            hp = team_profile(ev["home"]["id"], base, "home")
+            ap = team_profile(ev["away"]["id"], base, "away")
             if not hp or not ap:
+                continue
+            if cup and min(hp["matches"], ap["matches"]) < CUP_MIN_MATCHES:
                 continue
             matches_out.append({
                 "id": ev["id"], "league": lid, "kickoff": ev["date"],
@@ -354,10 +380,10 @@ def build_football(sync):
                 "away": {"name": ev["away"]["name"], "id": ev["away"]["id"]},
                 "stats": {"home": hp, "away": ap},
                 "league_avg": lavg,
-                "form": {"home": team_form(ev["home"]["id"], d["matches"]), "away": team_form(ev["away"]["id"], d["matches"])},
-                "h2h": h2h(ev["home"]["id"], ev["away"]["id"], d["matches"], d["history"]),
-                "players": {"home": football_players(ev["home"]["id"], d["matches"]),
-                            "away": football_players(ev["away"]["id"], d["matches"])},
+                "form": {"home": team_form(ev["home"]["id"], base, with_comp=cup), "away": team_form(ev["away"]["id"], base, with_comp=cup)},
+                "h2h": h2h(ev["home"]["id"], ev["away"]["id"], pool, histories),
+                "players": {"home": football_players(ev["home"]["id"], base),
+                            "away": football_players(ev["away"]["id"], base)},
             })
     matches_out.sort(key=lambda m: m["kickoff"])
     return matches_out
@@ -608,7 +634,12 @@ def match_player(raw, candidates):
     return best
 
 
+OP_CALLS = {"n": 0}
+
+
 def op_get(path, **params):
+    if path != "account":
+        OP_CALLS["n"] += 1
     params["apiKey"] = OP_KEY
     time.sleep(2.2)  # límite de la API
     url = f"{OP_BASE}/{path}?{urllib.parse.urlencode(params)}"
@@ -699,46 +730,104 @@ def extract_selections(fx, slug, catalog, mapping, swap, sport):
     return out
 
 
-def fetch_odds(sport, events, state, force):
+ODDS_GROUPS = {  # grupo -> (deporte OddsPapi, horas mínimas entre descargas)
+    "football": (10, 10),
+    "nba": (11, 20),
+    "cups": (10, 20),
+}
+
+
+def resolve_cup_tournaments(state):
+    """IDs de OddsPapi de las copas (una sola consulta, se guarda en store/)."""
+    path = STORE / "oddspapi" / "tournaments_cups.json"
+    data = read_json(path, None)
+    if data is not None:
+        return data
+    d = op_get("tournaments", sportId=10)
+    if not isinstance(d, list):
+        log(f"[cuotas] no se pudieron leer los torneos: {d}")
+        return {}
+    data = {}
+    for lid, _n, _c, opname in CUPS:
+        cands = [t for t in d if norm(t.get("tournamentName", "")) == norm(opname)]
+        if cands:
+            best = max(cands, key=lambda t: (t.get("futureFixtures") or 0) + (t.get("upcomingFixtures") or 0))
+            data[lid] = best["tournamentId"]
+    write_json(path, data, pretty=True)
+    log(f"[cuotas] torneos de copa: {data}")
+    return data
+
+
+def budget_ok(state, need, quota):
+    """Reparte las peticiones gratuitas del mes entre los días que quedan."""
+    today = NOW.date().isoformat()
+    calls = state.get("op_calls") or {}
+    if calls.get("date") != today:
+        calls = {"date": today, "n": 0}
+    state["op_calls"] = calls
+    if quota is None:
+        return True
+    nxt_month = (NOW.replace(day=28) + timedelta(days=4)).replace(day=1)
+    days_left = (nxt_month.date() - NOW.date()).days
+    allowed = (quota + calls["n"] - 10) / max(days_left, 1)  # cupo de hoy (10 de reserva)
+    return calls["n"] + need <= allowed + 0.5
+
+
+def fetch_odds(group, events, state, force):
     """Descarga cuotas de las dos casas y las asocia a los partidos de ESPN."""
-    cache_path = STORE / "odds" / f"{sport}.json"
+    cache_path = STORE / "odds" / f"{group}.json"
     cache = read_json(cache_path, {})
+    valid = {e["id"] for e in events}
+    cache = {k: v for k, v in cache.items() if k in valid}
     if not OP_KEY:
         log("[cuotas] sin ODDSPAPI_KEY: se omiten")
         return cache
-    min_gap = {"football": 10, "nba": 20}[sport]
-    last = state.get(f"odds_last_{sport}")
+    sport_id, min_gap = ODDS_GROUPS[group]
+    last = state.get(f"odds_last_{group}")
     if not force and last and NOW - datetime.fromisoformat(last) < timedelta(hours=min_gap):
-        log(f"[cuotas] {sport}: última descarga {last}, se reutiliza")
+        log(f"[cuotas] {group}: última descarga {last}, se reutiliza")
         return cache
     if not events:
+        log(f"[cuotas] {group}: sin partidos próximos")
         return cache
     quota = op_quota()
-    reserve = 12
-    if quota is not None and quota < reserve + 3:
-        log(f"[cuotas] cupo bajo ({quota}); se omite {sport}")
+    ok = budget_ok(state, 2, quota)  # también deja preparado el contador del día
+    if not force and not ok:
+        log(f"[cuotas] {group}: se aplaza para no agotar el cupo (quedan {quota})")
         return cache
-    sport_id = 10 if sport == "football" else 11
-    tournaments = ",".join(str(t) for *_, t in LEAGUES) if sport == "football" else str(NBA_TOURNAMENT)
+    if group == "football":
+        tour_league = {t: lid for lid, _, _, t in LEAGUES}
+    elif group == "cups":
+        cup_ids = resolve_cup_tournaments(state)
+        wanted = {e["league"] for e in events}
+        tour_league = {t: lid for lid, t in cup_ids.items() if lid in wanted}
+    else:
+        tour_league = {NBA_TOURNAMENT: None}
+    if not tour_league:
+        log(f"[cuotas] {group}: torneos no encontrados en OddsPapi")
+        return cache
+    tournaments = ",".join(str(t) for t in list(tour_league)[:5])
     catalog = read_json(STORE / "oddspapi" / "markets.json", {})
-    mapping = FB_MARKETS if sport == "football" else NBA_MARKETS
-    tour_league = {t: lid for lid, _, _, t in LEAGUES}
-    per_event = defaultdict(dict)  # espn_id -> book -> selections
+    mapping = NBA_MARKETS if group == "nba" else FB_MARKETS
+    sport = "nba" if group == "nba" else "football"
+    per_event = defaultdict(dict)  # espn_id -> casa -> selecciones
+    before = OP_CALLS["n"]
     for book, slugs in BOOKS.items():
-        slug_order = [state.get(f"slug_{book}_{sport}")] + slugs if state.get(f"slug_{book}_{sport}") else slugs
+        key = f"slug_{book}_{sport}"
+        slug_order = ([state[key]] if state.get(key) else []) + slugs
         fixtures, used = [], None
-        for slug in dict.fromkeys(s for s in slug_order if s):
+        for slug in dict.fromkeys(slug_order):
             d = op_get("odds-by-tournaments", tournamentIds=tournaments, bookmaker=slug)
             fx = d if isinstance(d, list) else (d.get("data") if isinstance(d, dict) and isinstance(d.get("data"), list) else [])
             if isinstance(d, dict) and "_error" in d:
-                log(f"[cuotas] {sport}/{slug}: error {d.get('_error')} {d.get('_body', '')}")
+                log(f"[cuotas] {group}/{slug}: error {d.get('_error')} {d.get('_body', '')}")
             if fx:
                 fixtures, used = fx, slug
                 break
-            log(f"[cuotas] {sport}/{slug}: sin partidos")
+            log(f"[cuotas] {group}/{slug}: sin partidos")
         if not used:
             continue
-        state[f"slug_{book}_{sport}"] = used
+        state[key] = used
         ids = {f.get(k) for f in fixtures for k in ("participant1Id", "participant2Id")}
         parts = participants(sport_id, [i for i in ids if i is not None], state)
         matched = 0
@@ -749,32 +838,30 @@ def fetch_odds(sport, events, state, force):
             st = datetime.fromisoformat(f["startTime"].replace("Z", "+00:00"))
             best, best_s, best_swap = None, 0, False
             for ev in events:
-                if sport == "football" and tour_league.get(f.get("tournamentId")) != ev["league"]:
+                if group != "nba" and tour_league.get(f.get("tournamentId")) != ev.get("league"):
                     continue
                 et = datetime.fromisoformat(ev["date"].replace("Z", "+00:00"))
                 if abs((et - st).total_seconds()) > 3 * 3600:
                     continue
                 s_norm = min(name_sim(n1, ev["home"]["name"]), name_sim(n2, ev["away"]["name"]))
                 s_swap = min(name_sim(n1, ev["away"]["name"]), name_sim(n2, ev["home"]["name"]))
-                s, sw = (s_norm, False) if s_norm >= s_swap else (s_swap, True)
-                if s > best_s:
-                    best, best_s, best_swap = ev, s, sw
+                s_, sw = (s_norm, False) if s_norm >= s_swap else (s_swap, True)
+                if s_ > best_s:
+                    best, best_s, best_swap = ev, s_, sw
             if best is None or best_s < 0.5:
                 continue
             sels = extract_selections(f, used, catalog, mapping, best_swap, sport)
             if sels:
                 per_event[best["id"]][book] = sels
                 matched += 1
-        log(f"[cuotas] {sport}/{used}: {len(fixtures)} partidos, {matched} emparejados")
+        log(f"[cuotas] {group}/{used}: {len(fixtures)} partidos, {matched} emparejados")
+    state["op_calls"]["n"] = state["op_calls"].get("n", 0) + OP_CALLS["n"] - before
     if per_event:
         stamp = NOW.isoformat(timespec="seconds").replace("+00:00", "Z")
         for eid, books in per_event.items():
             cache[eid] = {"updated": stamp, "books": books}
-        # limpiar partidos ya pasados
-        valid = {e["id"] for e in events}
-        cache = {k: v for k, v in cache.items() if k in valid}
-        write_json(cache_path, cache)
-        state[f"odds_last_{sport}"] = NOW.isoformat(timespec="seconds")
+        state[f"odds_last_{group}"] = NOW.isoformat(timespec="seconds")
+    write_json(cache_path, cache)
     return cache
 
 
@@ -802,17 +889,28 @@ def attach_odds(app_events, cache, sport):
                 row[book] = s["price"]
                 row["main"] = row["main"] or s.get("main", False)
         rows = list(merged.values())
-        # NBA: totales solo cerca de la línea principal para no llenar la pantalla
+        # NBA: la línea principal es la que tiene "más" y "menos" con cuotas parecidas; el resto son escaleras
         if sport == "nba":
-            mains = [r["line"] for r in rows if r["market"] == "total" and r["main"]]
-            if mains:
-                rows = [r for r in rows if r["market"] != "total" or abs(r["line"] - mains[0]) <= 4]
-            pmain = {}
+            def main_line(cands):
+                both = defaultdict(dict)
+                for r in cands:
+                    both[r["line"]][r["sel"]] = r.get("bet365") or r.get("winamax")
+                pairs = [(abs((v["over"] or 0) - (v["under"] or 0)), ln) for ln, v in both.items() if "over" in v and "under" in v]
+                return min(pairs)[1] if pairs else None
+            keep = []
+            groups = defaultdict(list)
             for r in rows:
-                if r["market"].startswith("player_") and r["main"]:
-                    pmain[(r["market"], r.get("player"))] = r["line"]
-            rows = [r for r in rows if not r["market"].startswith("player_") or
-                    abs(r["line"] - pmain.get((r["market"], r.get("player")), r["line"])) <= 1.01]
+                groups[(r["market"], r.get("player"))].append(r)
+            for (mk, _pl), rs in groups.items():
+                if mk in ("total",) or mk.startswith("player_"):
+                    ml = main_line(rs)
+                    if ml is None:
+                        continue
+                    width = 4 if mk == "total" else 0
+                    keep += [r for r in rs if abs(r["line"] - ml) <= width + 1e-6]
+                else:
+                    keep += rs
+            rows = keep
         for r in rows:
             r.pop("main", None)
         ev["odds"] = {"updated": c["updated"], "selections": rows}
@@ -831,23 +929,24 @@ def main():
 
     fsync = football_sync()
     football = build_football(fsync)
-    if args.odds != "skip":
-        evs = [{"id": m["id"], "date": m["kickoff"], "league": m["league"], "home": m["home"], "away": m["away"]} for m in football]
-        cache = fetch_odds("football", evs, state, args.odds == "force")
-    else:
-        cache = read_json(STORE / "odds" / "football.json", {})
-    attach_odds(football, cache, "football")
-
+    cup_ids = {lid for lid, *_ in CUPS}
+    evs = [{"id": m["id"], "date": m["kickoff"], "league": m["league"], "home": m["home"], "away": m["away"]} for m in football]
+    league_evs = [e for e in evs if e["league"] not in cup_ids]
+    cup_evs = [e for e in evs if e["league"] in cup_ids]
     nsync = nba_sync()
     nba = build_nba(nsync)
-    if args.odds != "skip":
-        evs = [{"id": g["id"], "date": g["tipoff"], "home": g["home"], "away": g["away"]} for g in nba]
-        ncache = fetch_odds("nba", evs, state, args.odds == "force")
-    else:
-        ncache = read_json(STORE / "odds" / "nba.json", {})
-    attach_odds(nba, ncache, "nba")
+    nevs = [{"id": g["id"], "date": g["tipoff"], "home": g["home"], "away": g["away"]} for g in nba]
+    caches = {}
+    for group, ev_list in (("football", league_evs), ("nba", nevs), ("cups", cup_evs)):
+        if args.odds == "skip":
+            caches[group] = read_json(STORE / "odds" / f"{group}.json", {})
+        else:
+            caches[group] = fetch_odds(group, ev_list, state, args.odds == "force")
+    attach_odds(football, {**caches["football"], **caches["cups"]}, "football")
+    attach_odds(nba, caches["nba"], "nba")
 
-    leagues = [{"id": lid, "name": name, "country": ""} for lid, name, *_ in LEAGUES]
+    leagues = [{"id": lid, "name": name, "type": "league"} for lid, name, *_ in LEAGUES] + \
+              [{"id": lid, "name": name, "type": "cup"} for lid, name, *_ in CUPS]
     fchanged = write_json(OUT / "football.json", {"demo": False, "leagues": leagues, "matches": football})
     nchanged = write_json(OUT / "nba.json", {"demo": False, "games": nba})
     # marca de tiempo aparte para no reescribir los datos si nada cambia
@@ -855,7 +954,7 @@ def main():
     meta["checked_at"] = stamp
     if fchanged or nchanged or "updated_at" not in meta:
         meta["updated_at"] = stamp
-    meta["odds"] = {s: state.get(f"odds_last_{s}") for s in ("football", "nba")}
+    meta["odds"] = {s: state.get(f"odds_last_{s}") for s in ODDS_GROUPS}
     write_json(OUT / "meta.json", meta, pretty=True)
     write_json(STORE / "state.json", state, pretty=True)
     write_json(STORE / "last_run.json", {"run_at": stamp, "football_matches": len(football), "nba_games": len(nba),
