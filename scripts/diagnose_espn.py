@@ -30,7 +30,7 @@ def shape(x, depth=0, maxd=4):
 
 
 # 1) Rango de fechas en el marcador de LaLiga (temporada actual)
-sb = get(f"{BASE}/soccer/esp.1/scoreboard?dates=20260801-20261207&limit=1000")
+sb = get(f"{BASE}/soccer/esp.1/scoreboard?dates=202611&limit=200")
 ev = sb.get("events") or []
 rep["laliga_range_events"] = len(ev)
 rep["laliga_range_error"] = sb.get("_error")
@@ -42,7 +42,7 @@ done = [e for e in ev if e["status"]["type"].get("completed")]
 rep["laliga_range_completed"] = len(done)
 rep["laliga_event_shape"] = shape(ev[0], maxd=5) if ev else None
 # temporada anterior
-sb2 = get(f"{BASE}/soccer/esp.1/scoreboard?dates=20250801-20260601&limit=1000")
+sb2 = get(f"{BASE}/soccer/esp.1/scoreboard?dates=202603&limit=200")
 rep["laliga_prev_season_events"] = len(sb2.get("events") or [])
 
 # 2) Resumen completo de un partido terminado
@@ -62,11 +62,11 @@ if done:
 
 # 3) Próximos partidos (7 días) de las 5 ligas
 for code in ["esp.1", "eng.1", "ita.1", "ger.1", "fra.1"]:
-    d = get(f"{BASE}/soccer/{code}/scoreboard?dates=20261207-20261214&limit=200")
+    d = get(f"{BASE}/soccer/{code}/scoreboard?dates=202612&limit=200")
     rep[f"upcoming_{code}"] = [(e["date"], e["name"], e["status"]["type"]["name"]) for e in (d.get("events") or [])][:12]
 
 # 4) NBA: rango, resumen y jugadores
-nb = get(f"{BASE}/basketball/nba/scoreboard?dates=20261020-20261207&limit=1000")
+nb = get(f"{BASE}/basketball/nba/scoreboard?dates=202611&limit=300")
 nev = nb.get("events") or []
 rep["nba_range_events"] = len(nev)
 ndone = [e for e in nev if e["status"]["type"].get("completed")]
@@ -80,7 +80,7 @@ if ndone:
     rep["nba_stat_keys"] = st.get("keys") or st.get("names")
     rep["nba_team_stats_shape"] = shape(box.get("teams"), maxd=5)
     rep["nba_pickcenter"] = s.get("pickcenter")
-nup = get(f"{BASE}/basketball/nba/scoreboard?dates=20261207-20261209")
+nup = get(f"{BASE}/basketball/nba/scoreboard?dates=20261208")
 rep["nba_upcoming"] = [(e["date"], e["name"]) for e in (nup.get("events") or [])][:10]
 
 (OUT / "espn_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
