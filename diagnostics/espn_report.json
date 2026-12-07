@@ -1,5 +1,40 @@
 {
  "laliga_range_events": 0,
+ "laliga_range_error": "<HTTPError 400: 'Bad Request'>",
+ "probe_dates=20261129": {
+  "events": 4,
+  "error": null,
+  "keys": [
+   "leagues",
+   "events",
+   "provider"
+  ]
+ },
+ "probe_dates=202611": {
+  "events": 35,
+  "error": null,
+  "keys": [
+   "leagues",
+   "events",
+   "provider"
+  ]
+ },
+ "probe_dates=20261101-20261130": {
+  "events": 0,
+  "error": "<HTTPError 400: 'Bad Request'>",
+  "keys": [
+   "_error"
+  ]
+ },
+ "probe_seasontype=1&dates=2026": {
+  "events": 100,
+  "error": null,
+  "keys": [
+   "leagues",
+   "events",
+   "provider"
+  ]
+ },
  "laliga_range_completed": 0,
  "laliga_event_shape": null,
  "laliga_prev_season_events": 0,
