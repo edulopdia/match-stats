@@ -3,11 +3,9 @@
  * NBA: aproximación normal para puntos; Poisson para triples.
  * No predice resultados: traduce las medias recientes a probabilidades. */
 (function () {
-  const fact = [1];
-  for (let i = 1; i < 30; i++) fact[i] = fact[i - 1] * i;
-
-  const pmf = (k, lam) => Math.exp(-lam) * Math.pow(lam, k) / fact[k];
-  const cdf = (k, lam) => { let s = 0; for (let i = 0; i <= k; i++) s += pmf(i, lam); return s; };
+  // Poisson calculado de forma iterativa (válido también para valores altos, p.ej. remates o puntos)
+  const pmf = (k, lam) => { let p = Math.exp(-lam); for (let i = 1; i <= k; i++) p *= lam / i; return p; };
+  const cdf = (k, lam) => { let p = Math.exp(-lam), s = p; for (let i = 1; i <= k; i++) { p *= lam / i; s += p; } return s; };
   // P(X > line) con línea x.5
   const pOver = (line, lam) => 1 - cdf(Math.floor(line), lam);
   // P(X >= k)
@@ -34,9 +32,17 @@
 
   function football(m) {
     const h = m.stats.home, a = m.stats.away;
-    const mix = (x, y) => (x + y) / 2;
-    const lh = mix(h.goals_for, a.goals_against);
-    const la = mix(a.goals_for, h.goals_against);
+    const LA = m.league_avg || {};
+    // Modelo multiplicativo: (lo que genera uno / media liga) × (lo que concede el otro / media liga) × media liga.
+    // Sin medias de liga (datos de ejemplo) se usa la media simple de ambos valores.
+    const avgKey = { goals_for: "goals", corners_for: "corners", cards: "cards", shots: "shots", shots_on: "shots_on", fouls: "fouls",
+      corners_against: "corners", cards_against: "cards", shots_against: "shots", shots_on_against: "shots_on", fouls_against: "fouls", goals_against: "goals" };
+    const mixK = (kFor, x, y) => {
+      const base = LA[avgKey[kFor]];
+      return base > 0 ? (x * y) / base : (x + y) / 2;
+    };
+    const lh = mixK("goals_for", h.goals_for, a.goals_against);
+    const la = mixK("goals_for", a.goals_for, h.goals_against);
     let p1 = 0, px = 0, p2 = 0;
     const score = [];
     for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
@@ -49,11 +55,11 @@
 
     const lam = {
       goals: lh + la,
-      corners_h: mix(h.corners_for, a.corners_against), corners_a: mix(a.corners_for, h.corners_against),
-      cards_h: mix(h.cards, a.cards_against), cards_a: mix(a.cards, h.cards_against),
-      sot_h: mix(h.shots_on, a.shots_on_against), sot_a: mix(a.shots_on, h.shots_on_against),
-      shots_h: mix(h.shots, a.shots_against), shots_a: mix(a.shots, h.shots_against),
-      fouls_h: mix(h.fouls, a.fouls_against), fouls_a: mix(a.fouls, h.fouls_against),
+      corners_h: mixK("corners_for", h.corners_for, a.corners_against), corners_a: mixK("corners_for", a.corners_for, h.corners_against),
+      cards_h: mixK("cards", h.cards, a.cards_against), cards_a: mixK("cards", a.cards, h.cards_against),
+      sot_h: mixK("shots_on", h.shots_on, a.shots_on_against), sot_a: mixK("shots_on", a.shots_on, h.shots_on_against),
+      shots_h: mixK("shots", h.shots, a.shots_against), shots_a: mixK("shots", a.shots, h.shots_against),
+      fouls_h: mixK("fouls", h.fouls, a.fouls_against), fouls_a: mixK("fouls", a.fouls, h.fouls_against),
     };
     lam.corners = lam.corners_h + lam.corners_a;
     lam.cards = lam.cards_h + lam.cards_a;

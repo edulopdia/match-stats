@@ -132,7 +132,7 @@
     }
     let html = `<div class="card"><div class="hint">
       <b>Modelo</b> = probabilidad según la estadística. Resaltada la cuota más alta de cada línea.
-      <span class="badge">+X%</span> = la cuota paga más de lo que indica la estadística.</div>
+      <span class="badge">+X%</span> = la cuota paga al menos un 5 % más de lo que indica la estadística (el modelo no conoce bajas ni alineaciones).</div>
       <div class="legend"><span>Cuota justa = 1 ÷ prob. del modelo</span>${updated ? `<span>Cuotas de ${esc(fullDate(updated))}</span>` : ""}</div></div>`;
     for (const [k, list] of groups) {
       html += `<div class="card"><h3>${esc(GROUP_NAMES[k] || k)}</h3>
@@ -142,7 +142,7 @@
           if (!v) return `<div class="odd na">—</div>`;
           return `<div class="odd${v === r.best && (r.bet365 !== r.winamax || !r.winamax || !r.bet365) ? " best" : ""}">${v.toFixed(2)}</div>`;
         };
-        const badge = r.value != null && r.value >= 0.03 ? `<span class="badge">+${Math.round(r.value * 100)}%</span>` : "";
+        const badge = r.value != null && r.value >= 0.05 ? `<span class="badge">+${Math.round(r.value * 100)}%</span>` : "";
         html += `<div class="odds-row"><div>${esc(r.label)}${badge}</div><div class="c">${pct(r.p)}</div>${cell(r.bet365)}${cell(r.winamax)}</div>`;
       }
       html += `</div>`;
@@ -151,10 +151,10 @@
   }
 
   function valueCard(rows) {
-    const v = rows.filter((r) => r.value != null && r.value >= 0.03 && r.p >= 0.25).sort((a, b) => b.value - a.value).slice(0, 5);
+    const v = rows.filter((r) => r.value != null && r.value >= 0.05 && r.p >= 0.25 && r.p <= 0.9).sort((a, b) => b.value - a.value).slice(0, 5);
     if (!v.length) return "";
     return `<div class="card"><h3>Cuotas por encima de la estadística</h3>
-      <div class="hint">La mejor cuota disponible paga más de lo que marca el modelo. No significa que vaya a salir.</div>
+      <div class="hint">La mejor cuota paga más de lo que marca el modelo. El modelo solo ve medias de la temporada: no conoce bajas, alineaciones ni rotaciones, que suelen explicar las diferencias grandes. No significa que vaya a salir.</div>
       ${v.map((r) => probRow(`${esc(r.label)}<span class="badge">+${Math.round(r.value * 100)}%</span>`, r.p,
         `Mejor cuota ${r.best.toFixed(2)} · cuota justa ${fair(r.p)}`)).join("")}</div>`;
   }

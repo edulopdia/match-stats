@@ -92,7 +92,7 @@ main { padding: 6px 14px 0; }
 .hero .xg { text-align: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
 .hero .xg b { color: var(--text); font-size: 15px; }
 
-.tabs { position: sticky; top: calc(57px + var(--safe-top)); z-index: 10; display: flex; gap: 4px;
+.tabs { position: sticky; top: calc(57px + var(--safe-top)); z-index: 10; display: flex; flex-wrap: wrap; gap: 4px;
   overflow-x: auto; scrollbar-width: none; margin: 12px -14px 4px; padding: 8px 14px;
   background: rgba(11, 15, 20, .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .tabs::-webkit-scrollbar { display: none; }

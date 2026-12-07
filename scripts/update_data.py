@@ -324,9 +324,25 @@ def h2h(home_id, away_id, *pools, n=6):
     return sorted(res, key=lambda x: x["date"], reverse=True)[:n]
 
 
+def league_averages(matches):
+    """Media por equipo y partido en la liga (base del modelo multiplicativo)."""
+    acc = defaultdict(list)
+    for m in matches.values():
+        for side in ("home", "away"):
+            s = m["stats"][side]
+            acc["goals"].append(m["hs"] if side == "home" else m["as"])
+            acc["corners"].append(s["corners"])
+            acc["cards"].append(s["yc"] + s["rc"])
+            acc["shots"].append(s["shots"])
+            acc["shots_on"].append(s["sot"])
+            acc["fouls"].append(s["fouls"])
+    return {k: r2(avg(v)) for k, v in acc.items()}
+
+
 def build_football(sync):
     matches_out = []
     for lid, d in sync.items():
+        lavg = league_averages(d["matches"])
         for ev in d["upcoming"]:
             hp = team_profile(ev["home"]["id"], d["matches"], "home")
             ap = team_profile(ev["away"]["id"], d["matches"], "away")
@@ -337,6 +353,7 @@ def build_football(sync):
                 "home": {"name": ev["home"]["name"], "id": ev["home"]["id"]},
                 "away": {"name": ev["away"]["name"], "id": ev["away"]["id"]},
                 "stats": {"home": hp, "away": ap},
+                "league_avg": lavg,
                 "form": {"home": team_form(ev["home"]["id"], d["matches"]), "away": team_form(ev["away"]["id"], d["matches"])},
                 "h2h": h2h(ev["home"]["id"], ev["away"]["id"], d["matches"], d["history"]),
                 "players": {"home": football_players(ev["home"]["id"], d["matches"]),
@@ -377,6 +394,7 @@ def nba_event_summary(ev):
 
 def nba_event_basic(e):
     b = event_basic(e)
+    b["stype"] = (e.get("season") or {}).get("slug") or str((e.get("season") or {}).get("type", ""))
     comp = (e.get("competitions") or [{}])[0]
     for c in comp.get("competitors", []):
         side = c.get("homeAway")
@@ -405,7 +423,7 @@ def nba_sync():
         stored.update(read_json(base / f"{mon}.json", {}))
     nxt = NOW + timedelta(hours=NBA_HOURS_AHEAD)
     months = months_between((sy, 10), (nxt.year, nxt.month))
-    fetch = months if not stored else [m for m in months if m >= f"{(NOW - timedelta(days=5)):%Y%m}"]
+    fetch = months  # pocos meses: se revisan todos (sirve también para marcar la pretemporada)
     upcoming, new = [], 0
     for mon in fetch:
         d = http_json(f"{ESPN}/basketball/nba/scoreboard?dates={mon}&limit=400")
@@ -416,6 +434,10 @@ def nba_sync():
         changed = False
         for e in d.get("events") or []:
             b = nba_event_basic(e)
+            if b["id"] in ms and ms[b["id"]].get("stype") != b["stype"]:
+                ms[b["id"]]["stype"] = b["stype"]
+                stored[b["id"]] = ms[b["id"]]
+                changed = True
             if b["completed"] and b["id"] not in ms:
                 rec = nba_event_summary(b)
                 if rec:
@@ -434,7 +456,8 @@ def nba_sync():
 
 
 def build_nba(sync):
-    games_all = sync["matches"]
+    # fuera la pretemporada: no cuenta para medias, balance ni forma
+    games_all = {k: v for k, v in sync["matches"].items() if "pre" not in str(v.get("stype", "")).lower()}
     out = []
 
     def team_games(tid):
@@ -527,7 +550,7 @@ NBA_MARKETS = {
     "Over Under Player Points (incl. overtime)": "player_pts", "Over Under Player Rebounds (incl. overtime)": "player_reb",
     "Over Under Player Assists (incl. overtime)": "player_ast", "Over Under Player 3 Point FG (incl. overtime)": "player_3pm",
 }
-PLUS_MAX = {"player_sot": 2, "player_shots": 3, "player_fouls": 2}
+PLUS_MAX = {"player_sot": 2, "player_shots": 2, "player_fouls": 2}
 TEAM_STOP = {"fc", "cf", "ac", "as", "sc", "afc", "cd", "ud", "rc", "rcd", "sd", "ca", "vfb", "vfl", "fsv", "tsg", "ssc",
              "club", "de", "calcio", "1", "04", "05", "07", "hotspur", "albion", "and", "hove", "athletic", "saint", "st"}
 
