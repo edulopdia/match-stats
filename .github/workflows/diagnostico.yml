@@ -2,9 +2,6 @@ name: Diagnóstico de fuentes de datos
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["scripts/diagnose.py", ".github/workflows/diagnostico.yml"]
 
 permissions:
   contents: write

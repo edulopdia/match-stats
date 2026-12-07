@@ -107,8 +107,15 @@ def oddspapi():
         time.sleep(1.2)  # límite: 1 llamada por segundo
         return get(f"{base}/{path}?{urllib.parse.urlencode(params)}")
 
+    def account_summary(body):
+        # Solo plan y cuota: nunca email ni datos personales
+        subs = body.get("subscriptions") if isinstance(body, dict) else None
+        sub = subs[0] if subs else {}
+        return {"plan": sub.get("plan"), "request_limit": sub.get("request_limit"),
+                "request_count": sub.get("request_count")}
+
     st, body, _ = op("account")
-    r["account"] = {"http": st, "body": body}
+    r["account"] = {"http": st, **account_summary(body)}
     st, body, _ = op("sports")
     r["sports"] = {"http": st, "list": [s for s in body if isinstance(s, dict) and re.search(r"soccer|football|basket", json.dumps(s), re.I)] if isinstance(body, list) else body}
     st, body, _ = op("bookmakers")
@@ -157,7 +164,7 @@ def oddspapi():
             info["body"] = body if not isinstance(body, list) else None
         r["odds_test"][bm] = info
     st, body, _ = op("account")
-    r["account_after"] = body
+    r["account_after"] = account_summary(body)
     return r
 
 
