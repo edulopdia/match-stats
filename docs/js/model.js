@@ -65,15 +65,18 @@
     const players = {};
     for (const side of ["home", "away"]) {
       players[side] = (m.players?.[side] || []).map((p) => {
-        const f = (p.avg_minutes || 90) / 90;
-        const l = (k) => (p.per90?.[k] || 0) * f;
+        // Datos reales: media por partido (como titular). Ejemplo: media por 90' × minutos.
+        const f = p.per_game ? 1 : (p.avg_minutes || 90) / 90;
+        const src = p.per_game || p.per90 || {};
+        const lam = {};
+        for (const k of ["shots", "shots_on", "goals", "fouls", "fouled", "cards", "assists"]) lam[k] = (src[k] || 0) * f;
         return {
-          ...p,
+          ...p, lam,
           prob: {
-            sot1: pAtLeast(1, l("shots_on")), sot2: pAtLeast(2, l("shots_on")),
-            shots1: pAtLeast(1, l("shots")), shots2: pAtLeast(2, l("shots")),
-            goal: pAtLeast(1, l("goals")), card: pAtLeast(1, l("cards")),
-            fouls2: pAtLeast(2, l("fouls")), fouled2: pAtLeast(2, l("fouled")),
+            sot1: pAtLeast(1, lam.shots_on), sot2: pAtLeast(2, lam.shots_on),
+            shots1: pAtLeast(1, lam.shots), shots2: pAtLeast(2, lam.shots), shots3: pAtLeast(3, lam.shots),
+            goal: pAtLeast(1, lam.goals), card: pAtLeast(1, lam.cards),
+            fouls1: pAtLeast(1, lam.fouls), fouls2: pAtLeast(2, lam.fouls), fouled2: pAtLeast(2, lam.fouled),
           },
         };
       });
@@ -93,12 +96,14 @@
       case "cards": return over(model.lam.cards);
       case "sot": return over(model.lam.sot);
       case "fouls": return over(model.lam.fouls);
-      case "player_sot": case "player_goal": case "player_card": {
+      case "shots": return over(model.lam.shots);
+      case "player_sot": case "player_shots": case "player_fouls": case "player_goal": case "player_card": {
         const p = [...model.players.home, ...model.players.away].find((x) => x.name === s.player);
         if (!p) return null;
         if (s.market === "player_goal") return p.prob.goal;
         if (s.market === "player_card") return p.prob.card;
-        return (s.line || 0.5) < 1 ? p.prob.sot1 : p.prob.sot2;
+        const lam = { player_sot: p.lam.shots_on, player_shots: p.lam.shots, player_fouls: p.lam.fouls }[s.market];
+        return pAtLeast(Math.round((s.line ?? 0.5) + 0.5), lam);
       }
     }
     return null;

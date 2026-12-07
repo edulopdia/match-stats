@@ -1,5 +1,5 @@
 /* Service worker: la app abre sin conexión y los datos se piden primero a la red. */
-const VERSION = "ms-v1";
+const VERSION = "ms-v2";
 const SHELL = ["./", "index.html", "css/styles.css", "js/model.js", "js/app.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 

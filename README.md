@@ -17,8 +17,12 @@ App personal (web app para iPhone) de análisis estadístico de partidos:
 
 ## Estado
 
-1. ✅ Esqueleto de la app con **datos de ejemplo** (`scripts/generate_demo_data.py`).
-2. ⏳ Descarga de datos reales con GitHub Actions (API-Football, ESPN, OddsPapi).
-   Las claves irán en *Settings → Secrets and variables → Actions*, nunca en el código.
+- `scripts/update_data.py` descarga los datos reales cada 3 horas (workflow *Actualizar datos*):
+  - **ESPN** (sin clave): calendario, resultados, estadísticas de equipo y de jugador, H2H.
+  - **OddsPapi** (secreto `ODDSPAPI_KEY`, 250 peticiones/mes): cuotas Bet365 y Winamax.
+    Fútbol ~2 veces al día y NBA ~1 vez al día para no pasar del cupo gratuito.
+- `store/` guarda lo ya descargado para no repetir peticiones.
+- `scripts/generate_demo_data.py` genera datos de ejemplo para probar la interfaz.
+- API-Football se descartó: su plan gratuito no incluye la temporada actual.
 
 > Las probabilidades salen de estadísticas pasadas y no garantizan ningún resultado.

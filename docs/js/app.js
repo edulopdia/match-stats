@@ -40,7 +40,15 @@
   }
 
   /* -------------------------------------------------------------- datos */
+  async function loadMeta(force) {
+    try {
+      const r = await fetch(`data/meta.json${force ? `?t=${Date.now()}` : ""}`, { cache: force ? "reload" : "default" });
+      if (r.ok) state.meta = await r.json();
+    } catch (e) { /* opcional */ }
+  }
+
   async function load(sport, force) {
+    if (!state.meta || force) await loadMeta(force);
     if (state.data[sport] && !force) return state.data[sport];
     const res = await fetch(`data/${sport}.json${force ? `?t=${Date.now()}` : ""}`, { cache: force ? "reload" : "default" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -51,7 +59,8 @@
   function header(data) {
     let h = "";
     if (data.demo) h += `<div class="banner">⚠️ <b>Datos de ejemplo.</b> Los partidos y números son inventados para probar la app. Se sustituirán por datos reales en el siguiente paso.</div>`;
-    if (data.generated_at) h += `<div class="meta">Actualizado: ${esc(fullDate(data.generated_at))}</div>`;
+    const upd = data.generated_at || state.meta?.updated_at;
+    if (upd) h += `<div class="meta">Datos actualizados: ${esc(fullDate(upd))}${state.meta?.checked_at ? ` · revisado ${esc(hour(state.meta.checked_at))}` : ""}</div>`;
     return h;
   }
 
@@ -69,7 +78,10 @@
       case "cards": return `${ou} ${ln} tarjetas`;
       case "sot": return `${ou} ${ln} remates a puerta`;
       case "fouls": return `${ou} ${ln} faltas`;
-      case "player_sot": return `${s.player}: ${s.line > 1 ? "2+" : "1+"} remate a puerta`;
+      case "shots": return `${ou} ${ln} remates`;
+      case "player_sot": return `${s.player}: ${Math.round((s.line ?? 0.5) + 0.5)}+ a puerta`;
+      case "player_shots": return `${s.player}: ${Math.round((s.line ?? 0.5) + 0.5)}+ remates`;
+      case "player_fouls": return `${s.player}: ${Math.round((s.line ?? 0.5) + 0.5)}+ faltas`;
       case "player_goal": return `${s.player}: marca`;
       case "player_card": return `${s.player}: tarjeta`;
       case "ml": return `Gana ${s.sel === "home" ? H : A}`;
@@ -84,7 +96,8 @@
   }
   const GROUP_NAMES = {
     "1x2": "Resultado (1X2)", dc: "Doble oportunidad", goals: "Goles", btts: "Ambos marcan", corners: "Córners",
-    cards: "Tarjetas", sot: "Remates a puerta", fouls: "Faltas", player_sot: "Jugador: remates a puerta",
+    cards: "Tarjetas", sot: "Remates a puerta", shots: "Remates totales", fouls: "Faltas",
+    player_sot: "Jugador: remates a puerta", player_shots: "Jugador: remates", player_fouls: "Jugador: faltas",
     player_goal: "Jugador: marca", player_card: "Jugador: tarjeta", ml: "Ganador", total: "Puntos totales",
     spread: "Hándicap", player_pts: "Jugador: puntos", player_reb: "Jugador: rebotes",
     player_ast: "Jugador: asistencias", player_3pm: "Jugador: triples",
@@ -104,8 +117,13 @@
     return out;
   }
 
-  function oddsTable(rows) {
+  function oddsTable(rows, updated) {
     if (!rows.length) return `<div class="card"><div class="empty">Todavía no hay cuotas para este partido.</div></div>`;
+    const ORDER = ["1x2", "dc", "btts", "goals", "corners", "cards", "shots", "sot", "fouls", "player_goal", "player_sot",
+      "player_shots", "player_card", "player_fouls", "ml", "spread", "total", "player_pts", "player_reb", "player_ast", "player_3pm"];
+    rows = [...rows].sort((a, b) => (ORDER.indexOf(a.market) - ORDER.indexOf(b.market)) ||
+      String(a.player || "").localeCompare(String(b.player || "")) || ((a.line ?? 0) - (b.line ?? 0)) ||
+      String(a.sel).localeCompare(String(b.sel)));
     const groups = new Map();
     for (const r of rows) {
       const k = r.market;
@@ -115,7 +133,7 @@
     let html = `<div class="card"><div class="hint">
       <b>Modelo</b> = probabilidad según la estadística. Resaltada la cuota más alta de cada línea.
       <span class="badge">+X%</span> = la cuota paga más de lo que indica la estadística.</div>
-      <div class="legend"><span>Cuota justa = 1 ÷ prob. del modelo</span></div></div>`;
+      <div class="legend"><span>Cuota justa = 1 ÷ prob. del modelo</span>${updated ? `<span>Cuotas de ${esc(fullDate(updated))}</span>` : ""}</div></div>`;
     for (const [k, list] of groups) {
       html += `<div class="card"><h3>${esc(GROUP_NAMES[k] || k)}</h3>
         <div class="odds-row head"><div></div><div class="c">Modelo</div><div class="c">Bet365</div><div class="c">Winamax</div></div>`;
@@ -257,13 +275,17 @@
     if (tab === "jugadores") {
       for (const side of ["home", "away"]) {
         const list = [...mo.players[side]].sort((a, b) => b.prob.sot1 - a.prob.sot1);
-        html += `<div class="card"><h3>${esc(m[side].name)}</h3><div class="hint">Probabilidad en un partido con sus minutos habituales.</div>`;
+        html += `<div class="card"><h3>${esc(m[side].name)}</h3><div class="hint">Probabilidad en un partido según su media por partido${m.players[side][0]?.basis ? " (como titular)" : ""}.</div>`;
+        if (!list.length) html += `<div class="empty">Sin datos suficientes de jugadores.</div>`;
         for (const p of list) {
           const c = (lbl, v) => `<span class="pchip${v >= 0.6 ? " hi" : ""}">${lbl} <b>${pct(v)}</b></span>`;
           const l5 = (k) => p.last5.map((g) => g[k]).join(" · ");
-          html += `<div class="player"><div class="pname"><span>${esc(p.name)}</span><small>${esc(p.pos)} · ${p.avg_minutes}' · ${p.games} PJ</small></div>
-            <div class="pchips">${c("1+ a puerta", p.prob.sot1)}${c("2+ a puerta", p.prob.sot2)}${c("2+ remates", p.prob.shots2)}${c("Marca", p.prob.goal)}${c("Tarjeta", p.prob.card)}${c("2+ faltas", p.prob.fouls2)}${c("2+ faltas recibidas", p.prob.fouled2)}</div>
-            <div class="last5">Últimos 5 · a puerta: ${l5("shots_on")} · remates: ${l5("shots")} · faltas: ${l5("fouls")}</div></div>`;
+          const info = p.starts != null ? `${esc(p.pos)} · ${p.starts} tit. / ${p.games} PJ` : `${esc(p.pos)} · ${p.avg_minutes}' · ${p.games} PJ`;
+          const tot = p.totals ? `<br>Temporada: ${p.totals.goals} goles · ${p.totals.shots} remates (${p.totals.shots_on} a puerta) · ${p.totals.cards} tarjetas` : "";
+          const pg = p.per_game ? `<br>Media${p.basis === "titular" ? " como titular" : ""}: ${num(p.per_game.shots)} remates · ${num(p.per_game.shots_on)} a puerta · ${num(p.per_game.fouls)} faltas` : "";
+          html += `<div class="player"><div class="pname"><span>${esc(p.name)}</span><small>${info}</small></div>
+            <div class="pchips">${c("1+ a puerta", p.prob.sot1)}${c("2+ a puerta", p.prob.sot2)}${c("1+ remate", p.prob.shots1)}${c("2+ remates", p.prob.shots2)}${c("Marca", p.prob.goal)}${c("Tarjeta", p.prob.card)}${c("1+ falta", p.prob.fouls1)}${c("2+ faltas", p.prob.fouls2)}</div>
+            <div class="last5">Últimos 5 · a puerta: ${l5("shots_on")} · remates: ${l5("shots")} · faltas: ${l5("fouls")}${pg}${tot}</div></div>`;
         }
         html += `</div>`;
       }
@@ -303,7 +325,7 @@
         ${row("Tarjetas", "cards", true)}${row("Faltas", "fouls", true)}${row("Posesión %", "possession")}</table></div>`;
     }
 
-    if (tab === "cuotas") html += oddsTable(odds);
+    if (tab === "cuotas") html += oddsTable(odds, m.odds?.updated);
     view.innerHTML = html;
   }
 
@@ -393,7 +415,7 @@
         <tr><td>Puntos en contra</td><td>${num(g.stats.away.pts_against)}</td><td>${num(g.stats.home.pts_against)}</td></tr></table></div>`;
     }
 
-    if (tab === "cuotas") html += oddsTable(odds);
+    if (tab === "cuotas") html += oddsTable(odds, g.odds?.updated);
     view.innerHTML = html;
   }
 
