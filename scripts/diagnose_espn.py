@@ -10,7 +10,7 @@ rep = {}
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 match-stats"})
+    req = urllib.request.Request(url, headers={"User-Agent": "match-stats/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read().decode("utf-8"))
@@ -33,6 +33,11 @@ def shape(x, depth=0, maxd=4):
 sb = get(f"{BASE}/soccer/esp.1/scoreboard?dates=20260801-20261207&limit=1000")
 ev = sb.get("events") or []
 rep["laliga_range_events"] = len(ev)
+rep["laliga_range_error"] = sb.get("_error")
+for q in ["dates=20261129", "dates=202611", "dates=20261101-20261130", "seasontype=1&dates=2026"]:
+    d = get(f"{BASE}/soccer/esp.1/scoreboard?{q}")
+    rep[f"probe_{q}"] = {"events": len(d.get("events") or []), "error": d.get("_error"),
+                         "keys": list(d.keys())[:8]}
 done = [e for e in ev if e["status"]["type"].get("completed")]
 rep["laliga_range_completed"] = len(done)
 rep["laliga_event_shape"] = shape(ev[0], maxd=5) if ev else None
