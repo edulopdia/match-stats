@@ -254,6 +254,158 @@
       ${v.map(oddsRow).join("")}</div>`;
   }
 
+
+  /* ------------------------------------------------- MI SELECCIÓN FINAL */
+  // Para cada mercado se elige la línea "factible": probabilidad alta (≈78 %) pero con cuota que merezca la pena.
+  const PICK_TARGET = 0.75, PICK_MIN = 0.65, PICK_MAX = 0.92, PICK_MIN_ODD = 1.20;
+  const oddsKey = (o) => `${o.market}|${o.sel}|${o.line ?? ""}|${o.player ?? ""}`;
+  const plusTxt = (sel, ln) => (sel === "over" ? `${Math.floor(ln) + 1} o más` : `${Math.floor(ln)} o menos`);
+
+  function choosePicks(cands, oddsRows, maxTeam, maxPlayer) {
+    const byKey = new Map(oddsRows.map((r) => [oddsKey(r), r]));
+    const hasOdds = oddsRows.length > 0;
+    for (const c of cands) c.o = byKey.get(oddsKey(c.sel)) || null;
+    const best = new Map();
+    for (const c of cands) {
+      if (c.p < PICK_MIN || c.p > PICK_MAX) continue;
+      // con cuotas disponibles, solo líneas que ofrezca alguna casa y que paguen algo (≥ 1,20)
+      if (hasOdds && !(c.o && c.o.best >= PICK_MIN_ODD)) continue;
+      // se penaliza si la casa lo ve bastante más seguro que la estadística (cuota baja para lo que es)
+      const penalty = c.o && c.o.implied > c.p + 0.08 ? 0.05 : 0;
+      c.score = Math.abs(c.p - PICK_TARGET) + penalty;
+      const cur = best.get(c.fam);
+      if (!cur || c.score < cur.score) best.set(c.fam, c);
+    }
+    const all = [...best.values()];
+    const team = all.filter((c) => !c.player).sort((a, b) => b.p - a.p).slice(0, maxTeam);
+    const players = all.filter((c) => c.player).sort((a, b) => (b.o ? 1 : 0) - (a.o ? 1 : 0) || b.p - a.p).slice(0, maxPlayer);
+    return [...team, ...players];
+  }
+
+  function footballPickCands(m, mo) {
+    const L = mo.lam, H = m.home.name, A = m.away.name, c = [];
+    const add = (fam, label, p, sel, player) => c.push({ fam, label, p, sel, player });
+    add("res", `${H} o empate (1X)`, mo.p1 + mo.px, { market: "dc", sel: "1X" });
+    add("res", `${A} o empate (X2)`, mo.px + mo.p2, { market: "dc", sel: "X2" });
+    add("res", "Gana cualquiera, sin empate (12)", mo.p1 + mo.p2, { market: "dc", sel: "12" });
+    add("res", `Gana ${H}`, mo.p1, { market: "1x2", sel: "1" });
+    add("res", `Gana ${A}`, mo.p2, { market: "1x2", sel: "2" });
+    add("btts", "Ambos marcan: Sí", mo.btts, { market: "btts", sel: "yes" });
+    add("btts", "Ambos marcan: No", 1 - mo.btts, { market: "btts", sel: "no" });
+    const fams = [["goals", "goles", L.goals, 0.5, 5.5], ["corners", "córners", L.corners, 5.5, 13.5], ["cards", "tarjetas", L.cards, 1.5, 7.5],
+      ["sot", "remates a puerta", L.sot, 3.5, 12.5], ["fouls", "faltas", L.fouls, 15.5, 29.5]];
+    for (const [k, u, lam, lo, hi] of fams) for (let ln = lo; ln <= hi; ln += 1) {
+      const p = M.pOver(ln, lam);
+      add(k, `Más de ${line(ln)} ${u} (${plusTxt("over", ln)})`, p, { market: k, sel: "over", line: ln });
+      add(k, `Menos de ${line(ln)} ${u} (${plusTxt("under", ln)})`, 1 - p, { market: k, sel: "under", line: ln });
+    }
+    for (const p of [...mo.players.home, ...mo.players.away]) {
+      add(`pl:${p.name}`, `${p.name}: 1+ remate a puerta`, p.prob.sot1, { market: "player_sot", sel: "over", line: 0.5, player: p.name }, p.name);
+      add(`pl:${p.name}`, `${p.name}: 2+ remates`, p.prob.shots2, { market: "player_shots", sel: "over", line: 1.5, player: p.name }, p.name);
+    }
+    return c;
+  }
+
+  function nbaPickCands(g, mo) {
+    const c = [];
+    const add = (fam, label, p, sel, player) => c.push({ fam, label, p, sel, player });
+    add("ml", `Gana ${g.home.name}`, mo.pHome, { market: "ml", sel: "home" });
+    add("ml", `Gana ${g.away.name}`, mo.pAway, { market: "ml", sel: "away" });
+    const base = Math.round(mo.total) + 0.5;
+    for (let ln = base - 16; ln <= base + 16; ln += 1) {
+      const p = M.normOver(ln, mo.total, 18);
+      add("total", `Más de ${line(ln)} puntos`, p, { market: "total", sel: "over", line: ln });
+      add("total", `Menos de ${line(ln)} puntos`, 1 - p, { market: "total", sel: "under", line: ln });
+    }
+    const MK = { pts: ["player_pts", "puntos"], reb: ["player_reb", "rebotes"], ast: ["player_ast", "asistencias"], fg3m: ["player_3pm", "triples"] };
+    for (const p of [...mo.players.home, ...mo.players.away]) for (const k of Object.keys(MK)) {
+      const pr = p.props[k];
+      const book = (g.odds?.selections || []).find((s) => s.market === MK[k][0] && s.player === p.name);
+      const lines = book ? [book.line] : [pr.line, pr.line - 2, pr.line - 4].filter((x) => x > 0);
+      for (const ln of lines) {
+        const pov = k === "fg3m" ? M.pOver(ln, pr.avg) : M.normOver(ln, pr.avg, pr.sd);
+        add(`pl:${p.name}`, `${p.name}: más de ${line(ln)} ${MK[k][1]}`, pov, { market: MK[k][0], sel: "over", line: ln, player: p.name }, p.name);
+        add(`pl:${p.name}`, `${p.name}: menos de ${line(ln)} ${MK[k][1]}`, 1 - pov, { market: MK[k][0], sel: "under", line: ln, player: p.name }, p.name);
+      }
+    }
+    return c;
+  }
+
+  function combo(picks) {
+    if (picks.length < 2) return null;
+    const p = picks.reduce((a, x) => a * x.p, 1);
+    const books = {};
+    for (const bk of ["bet365", "winamax"]) {
+      if (picks.every((x) => x.o && x.o[bk])) books[bk] = picks.reduce((a, x) => a * x.o[bk], 1);
+    }
+    return { p, books };
+  }
+
+  function pickLine(c, compact) {
+    const o = c.o;
+    let bk = "", pr = null;
+    if (o) {
+      if (o.bet365 && (!o.winamax || o.bet365 >= o.winamax)) { bk = "Bet365"; pr = o.bet365; } else if (o.winamax) { bk = "Winamax"; pr = o.winamax; }
+    }
+    return `<div class="pick"><span class="ck">✓</span><div class="txt"><div class="pl">${esc(c.label)}</div>
+      <div class="ps">${pct(c.p)} según la estadística${pr ? ` · <b>${odd(pr)}</b> en ${bk}` : " · sin cuota en las casas"}</div></div>
+      ${compact ? "" : `<div class="pp">${pct(c.p)}</div>`}</div>`;
+  }
+
+  function selectionCard(picks, title = "Mi selección final") {
+    if (!picks.length) return `<div class="card sel"><h3>${title}</h3><div class="hint">No hay líneas suficientemente claras en este partido.</div></div>`;
+    const cb = combo(picks);
+    let cbHtml = "";
+    if (cb) {
+      const bks = Object.entries(cb.books).map(([k, v]) => `${k === "bet365" ? "Bet365" : "Winamax"} <b>${odd(v)}</b>`).join(" · ");
+      cbHtml = `<div class="combo"><div><b>Todas juntas (combinada)</b><br><small>${pct(cb.p)} aprox. según la estadística${bks ? ` · cuota ${bks}` : ""}</small></div></div>
+        <div class="hint" style="margin:6px 0 0">En un mismo partido las selecciones están relacionadas (p. ej. goles y remates), así que la probabilidad real de la combinada puede ser algo distinta.</div>`;
+    }
+    return `<div class="card sel"><h3>${title}</h3><div class="hint">Yo me quedo con… Líneas de alta probabilidad (65-92 %), una por mercado y con cuota de al menos 1,20.</div>
+      ${picks.map((c) => pickLine(c)).join("")}${cbHtml}</div>`;
+  }
+
+  async function renderSelection(sport) {
+    switchEl.hidden = true;
+    backBtn.hidden = false;
+    titleEl.textContent = "Mi selección del día";
+    state.lastList = `#/${sport}`;
+    const data = await load(sport);
+    const isF = sport === "football";
+    let events = isF ? data.matches : data.games;
+    const t = (e) => new Date(e.kickoff || e.tipoff).getTime();
+    const now = Date.now();
+    let soon = events.filter((e) => t(e) - now < 36 * 3600e3);
+    if (soon.length < 4) soon = [...events].sort((a, b) => t(a) - t(b)).slice(0, 10);
+    soon = [...soon].sort((a, b) => t(a) - t(b));
+    const leagueName = (id) => data.leagues?.find((l) => l.id === id)?.name || "";
+    let html = `<div class="card"><div class="hint" style="margin:0">Las selecciones más factibles de cada partido de las próximas horas (cuota mínima 1,20). Toca un partido para ver su análisis completo.
+      Recuerda: la estadística no conoce bajas ni alineaciones.</div></div>`;
+    const all = [];
+    for (const ev of soon) {
+      const mo = isF ? M.football(ev) : M.nba(ev);
+      const rows = analyseOdds(ev, mo, isF ? M.footballSel : M.nbaSel);
+      const picks = choosePicks(isF ? footballPickCands(ev, mo) : nbaPickCands(ev, mo), rows, 2, 1);
+      if (!picks.length) continue;
+      all.push(...picks.filter((p) => p.o).map((p) => ({ ...p, ev })));
+      const href = isF ? `#/f/${encodeURIComponent(ev.id)}/resumen` : `#/n/${encodeURIComponent(ev.id)}/resumen`;
+      const name = isF ? `${ev.home.name} – ${ev.away.name}` : `${ev.away.name} @ ${ev.home.name}`;
+      html += `<a class="match-card" href="${href}"><div class="mc-top"><span class="comp">${esc(isF ? leagueName(ev.league) : "NBA")}</span><span>${esc(dayLabel(ev.kickoff || ev.tipoff))} · ${hour(ev.kickoff || ev.tipoff)}</span></div>
+        <div class="mc-teams"><span>${esc(name)}</span></div>${picks.map((c) => pickLine(c, true)).join("")}</a>`;
+    }
+    // las más seguras del día con cuota
+    const top = all.sort((a, b) => b.p - a.p).slice(0, 5);
+    if (top.length) {
+      const cb = combo(top);
+      const bks = cb ? Object.entries(cb.books).map(([k, v]) => `${k === "bet365" ? "Bet365" : "Winamax"} <b>${odd(v)}</b>`).join(" · ") : "";
+      html = `<div class="card sel"><h3>Las ${top.length} más factibles del día</h3>
+        ${top.map((c) => `<div class="pick"><span class="ck">✓</span><div class="txt"><div class="pl">${esc(c.label)}</div>
+          <div class="ps">${esc(isF ? `${c.ev.home.name} – ${c.ev.away.name}` : `${c.ev.away.abbr} @ ${c.ev.home.abbr}`)} · ${pct(c.p)}${c.o ? ` · mejor cuota <b>${odd(c.o.best)}</b>` : ""}</div></div></div>`).join("")}
+        ${cb ? `<div class="combo"><div><b>Combinada de las ${top.length}</b><br><small>${pct(cb.p)} aprox. según la estadística${bks ? ` · cuota ${bks}` : ""}</small></div></div>` : ""}</div>` + html;
+    }
+    view.innerHTML = html;
+  }
+
   /* ------------------------------------------------------------ portada */
   async function renderHome(sport) {
     switchEl.hidden = false;
@@ -268,6 +420,7 @@
       return;
     }
     let html = header(data);
+    html += `<a class="sel-btn" href="#/sel/${sport}"><span>⭐ Mi selección del día</span><span>›</span></a>`;
     let events;
     if (sport === "football") {
       const counts = {};
@@ -345,6 +498,7 @@
     const H = m.home.name, A = m.away.name;
 
     if (tab === "resumen") {
+      html += selectionCard(choosePicks(footballPickCands(m, mo), odds, 4, 2));
       html += `<div class="card"><h3>Resultado</h3>
         ${probRow(`Gana ${esc(H)}`, mo.p1)}${probRow("Empate", mo.px)}${probRow(`Gana ${esc(A)}`, mo.p2)}
         ${probRow("Ambos marcan", mo.btts)}</div>`;
@@ -507,6 +661,7 @@
     };
 
     if (tab === "resumen") {
+      html += selectionCard(choosePicks(nbaPickCands(g, mo), odds, 2, 3));
       const tl = Math.round(mo.total) + 0.5;
       html += `<div class="card"><h3>Ganador</h3>${probRow(`Gana ${esc(g.away.name)}`, mo.pAway)}${probRow(`Gana ${esc(g.home.name)}`, mo.pHome)}</div>`;
       html += `<div class="card"><h3>Puntos totales <small>· esperado ${Math.round(mo.total)}</small></h3>
@@ -577,6 +732,7 @@
     try {
       if (parts[0] === "f" && parts[1]) await renderFootball(parts[1], parts[2] || "resumen");
       else if (parts[0] === "n" && parts[1]) await renderNba(parts[1], parts[2] || "resumen");
+      else if (parts[0] === "sel") await renderSelection(parts[1] === "nba" ? "nba" : "football");
       else await renderHome(parts[0] === "nba" ? "nba" : "football");
     } catch (e) {
       console.error(e);
