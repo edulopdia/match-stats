@@ -783,6 +783,7 @@ def fetch_odds(group, events, state, force):
         log("[cuotas] sin ODDSPAPI_KEY: se omiten")
         return cache
     sport_id, min_gap = ODDS_GROUPS[group]
+    before = OP_CALLS["n"]
     last = state.get(f"odds_last_{group}")
     if not force and last and NOW - datetime.fromisoformat(last) < timedelta(hours=min_gap):
         log(f"[cuotas] {group}: última descarga {last}, se reutiliza")
@@ -811,7 +812,6 @@ def fetch_odds(group, events, state, force):
     mapping = NBA_MARKETS if group == "nba" else FB_MARKETS
     sport = "nba" if group == "nba" else "football"
     per_event = defaultdict(dict)  # espn_id -> casa -> selecciones
-    before = OP_CALLS["n"]
     for book, slugs in BOOKS.items():
         key = f"slug_{book}_{sport}"
         slug_order = ([state[key]] if state.get(key) else []) + slugs
