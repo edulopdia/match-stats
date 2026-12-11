@@ -1,10 +1,10 @@
 {
- "run_at": "2026-12-10T18:02:21Z",
- "football_matches": 65,
- "nba_games": 14,
+ "run_at": "2026-12-11T09:12:35Z",
+ "football_matches": 66,
+ "nba_games": 9,
  "with_odds": {
-  "football": 64,
-  "nba": 13
+  "football": 47,
+  "nba": 0
  },
  "log": [
   "[laliga] temporada: 152 partidos guardados (+0 nuevos), 10 próximos",
@@ -13,16 +13,14 @@
   "[bundesliga] temporada: 108 partidos guardados (+0 nuevos), 9 próximos",
   "[ligue1] temporada: 117 partidos guardados (+0 nuevos), 9 próximos",
   "[ucl] temporada: 108 partidos guardados (+0 nuevos), 0 próximos",
-  "[uel] temporada: 90 partidos guardados (+0 nuevos), 9 próximos",
-  "[uecl] temporada: 73 partidos guardados (+1 nuevos), 8 próximos",
-  "[copa] temporada: 104 partidos guardados (+0 nuevos), 14 próximos",
+  "[uel] temporada: 108 partidos guardados (+18 nuevos), 0 próximos",
+  "[uecl] temporada: 90 partidos guardados (+17 nuevos), 18 próximos",
+  "[copa] temporada: 104 partidos guardados (+0 nuevos), 16 próximos",
   "[facup] temporada: 60 partidos guardados (+0 nuevos), 0 próximos",
-  "[nba] temporada: 409 partidos (+0), 14 próximos",
+  "[nba] temporada: 422 partidos (+13), 9 próximos",
   "[cuotas] football/bet365.es: 86 partidos, 47 emparejados",
   "[cuotas] football/winamax.es: 96 partidos, 47 emparejados",
-  "[cuotas] nba/bet365.es: 18 partidos, 13 emparejados",
-  "[cuotas] nba/winamax.es: 18 partidos, 13 emparejados",
-  "[cuotas] cups/bet365.es: 17 partidos, 17 emparejados",
-  "[cuotas] cups/winamax.es: 17 partidos, 17 emparejados"
+  "[cuotas] nba: última descarga 2026-12-10T18:02:21+00:00, se reutiliza",
+  "[cuotas] cups: última descarga 2026-12-10T18:02:21+00:00, se reutiliza"
  ]
 }
