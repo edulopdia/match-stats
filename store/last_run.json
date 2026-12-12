@@ -1,26 +1,31 @@
 {
- "run_at": "2026-12-11T09:12:35Z",
- "football_matches": 66,
- "nba_games": 9,
+ "run_at": "2026-12-12T02:26:40Z",
+ "football_matches": 65,
+ "nba_games": 14,
  "with_odds": {
-  "football": 47,
-  "nba": 0
+  "football": 63,
+  "nba": 8
  },
  "log": [
-  "[laliga] temporada: 152 partidos guardados (+0 nuevos), 10 próximos",
+  "[laliga] temporada: 153 partidos guardados (+1 nuevos), 9 próximos",
   "[premier] temporada: 140 partidos guardados (+0 nuevos), 10 próximos",
-  "[seriea] temporada: 140 partidos guardados (+0 nuevos), 10 próximos",
-  "[bundesliga] temporada: 108 partidos guardados (+0 nuevos), 9 próximos",
-  "[ligue1] temporada: 117 partidos guardados (+0 nuevos), 9 próximos",
+  "[seriea] temporada: 141 partidos guardados (+1 nuevos), 11 próximos",
+  "[bundesliga] temporada: 109 partidos guardados (+1 nuevos), 9 próximos",
+  "[ligue1] temporada: 118 partidos guardados (+1 nuevos), 8 próximos",
   "[ucl] temporada: 108 partidos guardados (+0 nuevos), 0 próximos",
-  "[uel] temporada: 108 partidos guardados (+18 nuevos), 0 próximos",
-  "[uecl] temporada: 90 partidos guardados (+17 nuevos), 18 próximos",
+  "[uel] temporada: 108 partidos guardados (+0 nuevos), 0 próximos",
+  "[uecl] temporada: 90 partidos guardados (+0 nuevos), 18 próximos",
   "[copa] temporada: 104 partidos guardados (+0 nuevos), 16 próximos",
   "[facup] temporada: 60 partidos guardados (+0 nuevos), 0 próximos",
-  "[nba] temporada: 422 partidos (+13), 9 próximos",
-  "[cuotas] football/bet365.es: 86 partidos, 47 emparejados",
-  "[cuotas] football/winamax.es: 96 partidos, 47 emparejados",
-  "[cuotas] nba: última descarga 2026-12-10T18:02:21+00:00, se reutiliza",
-  "[cuotas] cups: última descarga 2026-12-10T18:02:21+00:00, se reutiliza"
+  "[nba] temporada: 422 partidos (+0), 14 próximos",
+  "[cuotas] football/bet365.es: 87 partidos, 46 emparejados",
+  "[cuotas] football/winamax.es: 92 partidos, 46 emparejados",
+  "[cuotas] nba/bet365.es: 12 partidos, 7 emparejados",
+  "[cuotas] nba/winamax.es: 13 partidos, 8 emparejados",
+  "[cuotas] cups/bet365.es: error 404 {\"error\":{\"message\":\"No fixtures found for the specified tournament IDs and bookmaker.\",\"code\":\"FIXTURE_NOT_FOUND\",\"details\":\"Please check the provided tournament IDs and try again.\"}}",
+  "[cuotas] cups/bet365.es: sin partidos",
+  "[cuotas] cups/bet365: error 404 {\"error\":{\"message\":\"No fixtures found for the specified tournament IDs and bookmaker.\",\"code\":\"FIXTURE_NOT_FOUND\",\"details\":\"Please check the provided tournament IDs and try again.\"}}",
+  "[cuotas] cups/bet365: sin partidos",
+  "[cuotas] cups/winamax.es: 18 partidos, 17 emparejados"
  ]
 }
