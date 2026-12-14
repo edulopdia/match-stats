@@ -1,26 +1,28 @@
 {
- "run_at": "2026-12-14T00:51:31Z",
- "football_matches": 59,
- "nba_games": 12,
+ "run_at": "2026-12-14T19:02:33Z",
+ "football_matches": 58,
+ "nba_games": 13,
  "with_odds": {
-  "football": 58,
-  "nba": 1
+  "football": 57,
+  "nba": 11
  },
  "log": [
-  "[laliga] temporada: 161 partidos guardados (+4 nuevos), 10 próximos",
-  "[premier] temporada: 149 partidos guardados (+5 nuevos), 10 próximos",
-  "[seriea] temporada: 148 partidos guardados (+4 nuevos), 12 próximos",
-  "[bundesliga] temporada: 117 partidos guardados (+3 nuevos), 9 próximos",
-  "[ligue1] temporada: 126 partidos guardados (+3 nuevos), 0 próximos",
+  "[laliga] temporada: 161 partidos guardados (+0 nuevos), 10 próximos",
+  "[premier] temporada: 149 partidos guardados (+0 nuevos), 10 próximos",
+  "[seriea] temporada: 148 partidos guardados (+0 nuevos), 11 próximos",
+  "[bundesliga] temporada: 117 partidos guardados (+0 nuevos), 9 próximos",
+  "[ligue1] temporada: 126 partidos guardados (+0 nuevos), 0 próximos",
   "[ucl] temporada: 108 partidos guardados (+0 nuevos), 0 próximos",
   "[uel] temporada: 108 partidos guardados (+0 nuevos), 0 próximos",
   "[uecl] temporada: 90 partidos guardados (+0 nuevos), 18 próximos",
   "[copa] temporada: 104 partidos guardados (+0 nuevos), 16 próximos",
   "[facup] temporada: 60 partidos guardados (+0 nuevos), 0 próximos",
-  "[nba] temporada: 434 partidos (+3), 12 próximos",
-  "[cuotas] football/bet365.es: 95 partidos, 41 emparejados",
-  "[cuotas] football/winamax.es: 99 partidos, 41 emparejados",
-  "[cuotas] nba: última descarga 2026-12-13T07:32:21+00:00, se reutiliza",
-  "[cuotas] cups: última descarga 2026-12-13T07:32:21+00:00, se reutiliza"
+  "[nba] temporada: 437 partidos (+3), 13 próximos",
+  "[cuotas] football/bet365.es: 94 partidos, 37 emparejados",
+  "[cuotas] football/winamax.es: 99 partidos, 40 emparejados",
+  "[cuotas] nba/bet365.es: 16 partidos, 0 emparejados",
+  "[cuotas] nba/winamax.es: 16 partidos, 11 emparejados",
+  "[cuotas] cups/bet365.es: 18 partidos, 14 emparejados",
+  "[cuotas] cups/winamax.es: 18 partidos, 17 emparejados"
  ]
 }
