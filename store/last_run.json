@@ -1,27 +1,30 @@
 {
- "run_at": "2026-12-29T17:12:37Z",
- "football_matches": 49,
- "nba_games": 15,
+ "run_at": "2026-12-29T23:31:01Z",
+ "football_matches": 55,
+ "nba_games": 21,
  "with_odds": {
-  "football": 48,
+  "football": 45,
   "nba": 9
  },
  "log": [
   "[laliga] temporada: 172 partidos guardados (+0 nuevos), 10 próximos",
-  "[premier] temporada: 170 partidos guardados (+0 nuevos), 20 próximos",
-  "[seriea] temporada: 160 partidos guardados (+0 nuevos), 10 próximos",
+  "[premier] temporada: 173 partidos guardados (+3 nuevos), 22 próximos",
+  "[seriea] temporada: 160 partidos guardados (+0 nuevos), 13 próximos",
   "[bundesliga] temporada: 126 partidos guardados (+0 nuevos), 0 próximos",
   "[ligue1] temporada: 126 partidos guardados (+0 nuevos), 9 próximos",
   "[ucl] temporada: 108 partidos guardados (+0 nuevos), 0 próximos",
   "[uel] temporada: 108 partidos guardados (+0 nuevos), 0 próximos",
   "[uecl] temporada: 108 partidos guardados (+0 nuevos), 0 próximos",
-  "[copa] temporada: 120 partidos guardados (+0 nuevos), 0 próximos",
+  "[copa] temporada: 120 partidos guardados (+0 nuevos), 1 próximos",
   "[facup] temporada: 60 partidos guardados (+0 nuevos), 0 próximos",
-  "[nba] temporada: 549 partidos (+0), 15 próximos",
-  "[cuotas] football/bet365.es: 96 partidos, 48 emparejados",
-  "[cuotas] football/winamax.es: 96 partidos, 48 emparejados",
-  "[cuotas] nba/bet365.es: 9 partidos, 9 emparejados",
-  "[cuotas] nba/winamax.es: 9 partidos, 8 emparejados",
-  "[cuotas] cups: sin partidos próximos"
+  "[nba] temporada: 549 partidos (+0), 21 próximos",
+  "[cuotas] football: última descarga 2026-12-29T17:12:37+00:00, se reutiliza",
+  "[cuotas] nba: última descarga 2026-12-29T17:12:37+00:00, se reutiliza",
+  "[cuotas] cups/bet365.es: error 404 {\"error\":{\"message\":\"No fixtures found for the specified tournament IDs and bookmaker.\",\"code\":\"FIXTURE_NOT_FOUND\",\"details\":\"Please check the provided tournament IDs and try again.\"}}",
+  "[cuotas] cups/bet365.es: sin partidos",
+  "[cuotas] cups/bet365: error 404 {\"error\":{\"message\":\"No fixtures found for the specified tournament IDs and bookmaker.\",\"code\":\"FIXTURE_NOT_FOUND\",\"details\":\"Please check the provided tournament IDs and try again.\"}}",
+  "[cuotas] cups/bet365: sin partidos",
+  "[cuotas] cups/winamax.es: error 404 {\"error\":{\"message\":\"No fixtures found for the specified tournament IDs and bookmaker.\",\"code\":\"FIXTURE_NOT_FOUND\",\"details\":\"Please check the provided tournament IDs and try again.\"}}",
+  "[cuotas] cups/winamax.es: sin partidos"
  ]
 }
