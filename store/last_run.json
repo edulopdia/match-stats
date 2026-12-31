@@ -1,14 +1,14 @@
 {
- "run_at": "2026-12-31T06:11:03Z",
+ "run_at": "2026-12-31T14:26:18Z",
  "football_matches": 60,
  "nba_games": 15,
  "with_odds": {
-  "football": 46,
-  "nba": 0
+  "football": 55,
+  "nba": 9
  },
  "log": [
   "[laliga] temporada: 172 partidos guardados (+0 nuevos), 10 próximos",
-  "[premier] temporada: 180 partidos guardados (+7 nuevos), 19 próximos",
+  "[premier] temporada: 180 partidos guardados (+0 nuevos), 19 próximos",
   "[seriea] temporada: 160 partidos guardados (+0 nuevos), 18 próximos",
   "[bundesliga] temporada: 126 partidos guardados (+0 nuevos), 0 próximos",
   "[ligue1] temporada: 126 partidos guardados (+0 nuevos), 9 próximos",
@@ -17,9 +17,11 @@
   "[uecl] temporada: 108 partidos guardados (+0 nuevos), 0 próximos",
   "[copa] temporada: 120 partidos guardados (+0 nuevos), 4 próximos",
   "[facup] temporada: 60 partidos guardados (+0 nuevos), 0 próximos",
-  "[nba] temporada: 564 partidos (+6), 15 próximos",
-  "[cuotas] football: última descarga 2026-12-30T21:18:42+00:00, se reutiliza",
-  "[cuotas] nba: última descarga 2026-12-30T14:14:20+00:00, se reutiliza",
+  "[nba] temporada: 564 partidos (+0), 15 próximos",
+  "[cuotas] football/bet365.es: 95 partidos, 55 emparejados",
+  "[cuotas] football/winamax.es: 96 partidos, 55 emparejados",
+  "[cuotas] nba/bet365.es: 9 partidos, 9 emparejados",
+  "[cuotas] nba/winamax.es: 9 partidos, 9 emparejados",
   "[cuotas] cups/bet365.es: error 404 {\"error\":{\"message\":\"No fixtures found for the specified tournament IDs and bookmaker.\",\"code\":\"FIXTURE_NOT_FOUND\",\"details\":\"Please check the provided tournament IDs and try again.\"}}",
   "[cuotas] cups/bet365.es: sin partidos",
   "[cuotas] cups/bet365: error 404 {\"error\":{\"message\":\"No fixtures found for the specified tournament IDs and bookmaker.\",\"code\":\"FIXTURE_NOT_FOUND\",\"details\":\"Please check the provided tournament IDs and try again.\"}}",
